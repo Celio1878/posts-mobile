@@ -1,0 +1,12 @@
+PostsHub Mobile
+Copyright 2026 Aldeon / Célio Vieira
+
+This product includes software developed under Apache-2.0 and MIT licenses:
+- Expo & React Native ecosystem (MIT)
+- llama.rn / llama.cpp (MIT)
+- @shopify/react-native-skia (MIT)
+- @noble/hashes (MIT)
+- lucide-react-native (ISC)
+
+Optional downloadable on-device GGUF weights:
+- Qwen2.5-0.5B-Instruct-GGUF, Qwen2.5-1.5B-Instruct-GGUF, Qwen3-1.7B-GGUF (Apache-2.0)

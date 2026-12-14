@@ -1,0 +1,58 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "appId": "6813979346",
+    "bundleId": "com.aldeon.posthub",
+    "sku": "posthub",
+    "copyright": "2026 Aldeon",
+    "categories": ["PRODUCTIVITY", "BUSINESS"],
+    "info": {
+      "en-US": {
+        "title": "PostsHub",
+        "subtitle": "Local-First Social AI Studio",
+        "description": "PostHub is a free, open-source, login-free, local-first multi-platform publishing studio for LinkedIn, X (Twitter), Substack, Facebook, and Instagram.\n\nKey Features:\n• Zero-Cloud On-Device AI: Generate platform-tailored drafts with on-device Apache-2.0 GGUF models via llama.rn (plus built-in offline template fallback and SmolVLM2 vision).\n• 5-Channel Native Publishing: Publish directly from your device using OS Keychain encrypted credentials (LinkedIn, X, Substack, Facebook, Instagram) plus native share fallback.\n• Local Editorial Critic & Voice Memory: Offline BM25 + 3-gram RAG learns your writing style from SQLite WAL history and scores drafts with an Editorial Scorecard.\n• Offline Cover Studio: Generate 16:9, 1:1, and 4:5 cover visuals on device using Skia with zero cloud dependencies.\n• RSS Pipeline & Scheduling: Fetch custom tech/research feeds, refine drafts with one tap, and schedule local notifications.\n• Portable Backups: Export and import encrypted or JSON schema-versioned backups without any backend account.",
+        "keywords": ["social media", "linkedin", "twitter", "substack", "local ai", "post scheduler", "ai copywriter", "offline"],
+        "promoText": "Zero-cloud, login-free social publishing studio powered by on-device AI and OS Keychain security.",
+        "privacyPolicyUrl": "https://aldeon.app/privacy",
+        "supportUrl": "https://aldeon.app/support",
+        "marketingUrl": "https://aldeon.app/postshub"
+      },
+      "pt-BR": {
+        "title": "PostsHub",
+        "subtitle": "Estúdio Social Local com IA",
+        "description": "PostHub é um estúdio gratuito, open-source, sem login e local-first de publicação multi-plataforma para LinkedIn, X (Twitter), Substack, Facebook e Instagram.\n\nPrincipais Recursos:\n• IA On-Device Zero-Cloud: Gere rascunhos sob medida com modelos GGUF Apache-2.0 via llama.rn (com fallback offline embutido e visão SmolVLM2).\n• Publicação Direta em 5 Canais: Publique diretamente do dispositivo com credenciais protegidas no Keychain do sistema (LinkedIn, X, Substack, Facebook, Instagram) e compartilhamento nativo.\n• Crítico Editorial e Voz Local: RAG offline (BM25 + 3-gram) usa seu histórico em SQLite WAL e avalia rascunhos com Scorecard Editorial.\n• Estúdio de Capas Offline: Crie capas 16:9, 1:1 e 4:5 no dispositivo com Skia sem servidores externos.\n• Feeds RSS e Agendamento: Acompanhe feeds personalizados, edite rascunhos e agende notificações locais.\n• Backups Portáteis: Exporte e importe backups locais sem precisar criar conta.",
+        "keywords": ["redes sociais", "linkedin", "twitter", "substack", "ia local", "agendador", "posts", "offline", "conteudo"],
+        "promoText": "Estúdio de publicação social sem login e zero-cloud com IA no dispositivo e segurança via Keychain.",
+        "privacyPolicyUrl": "https://aldeon.app/privacy",
+        "supportUrl": "https://aldeon.app/support",
+        "marketingUrl": "https://aldeon.app/postshub"
+      }
+    },
+    "advisory": {
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "gamblingSimulated": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "matureOrSuggestiveThemes": "NONE",
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "contests": "NONE",
+      "gambling": false,
+      "unrestrictedWebAccess": false,
+      "seventeenPlus": false
+    },
+    "release": {
+      "automaticRelease": true,
+      "phasedRelease": true
+    },
+    "review": {
+      "email": "support@aldeon.app",
+      "demoAccountRequired": false,
+      "notes": "PostHub v2 is 100% login-free and zero-cloud: no account or sign-in is required. Reviewers can launch directly into the local workspace, generate multi-platform drafts using the built-in offline template fallback (or optional on-device GGUF download in AI Models), review the approval queue, generate local covers in Cover Studio, and inspect RSS feeds offline."
+    }
+  }
+}
