@@ -32,17 +32,24 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-posts-mobile
+  cancel-in-progress: false
+
 jobs:
   # Job 1: EAS Cloud Build (Consumes available free quota)
   eas-cloud-build:
     name: EAS Cloud Build
     if: ${{ github.event.inputs.runner == 'eas-cloud' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       eas_quota_exceeded: ${{ steps.check_quota.outputs.quota_exceeded }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -63,9 +70,11 @@ jobs:
         continue-on-error: true
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TARGET_PLATFORM: ${{ inputs.platform }}
+          TARGET_PROFILE: ${{ inputs.profile }}
         run: |
-          PLATFORM="${{ github.event.inputs.platform || 'all' }}"
-          PROFILE="${{ github.event.inputs.profile || 'production' }}"
+          PLATFORM="${TARGET_PLATFORM:-all}"
+          PROFILE="${TARGET_PROFILE:-production}"
           echo "Attempting EAS cloud build for platform: $PLATFORM with profile: $PROFILE"
           eas build --non-interactive --platform "$PLATFORM" --profile "$PROFILE" --auto-submit
 
@@ -76,16 +85,18 @@ jobs:
           echo "quota_exceeded=true" >> "$GITHUB_OUTPUT"
           echo "EAS Cloud build failed or quota limit reached. Triggering GitHub Actions macOS fallback."
 
-  # Job 2: Local Build on GitHub Actions macOS (Triggers if local selected OR if EAS cloud quota exceeded)
+  # Job 2: Local Build on GitHub Actions macOS (public repo = $0 runners)
   macos-local-build:
     name: GitHub Actions macOS Local Build
     needs: [eas-cloud-build]
     if: always() && (github.event.inputs.runner == 'macos-local' || needs.eas-cloud-build.outputs.eas_quota_exceeded == 'true')
     runs-on: macos-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -118,8 +129,11 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build Production IPA locally
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TARGET_PROFILE: ${{ inputs.profile }}
         run: |
-          PROFILE="${{ github.event.inputs.profile || 'production' }}"
+          PROFILE="${TARGET_PROFILE:-production}"
           mkdir -p build
           eas build \
             --platform ios \
@@ -127,29 +141,38 @@ jobs:
             --local \
             --non-interactive \
             --output build/prod.ipa
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v7
         with:
           name: production-ipa
           path: build/prod.ipa
-          retention-days: 7
+          retention-days: 1
 
       - name: Upload to TestFlight (via EAS Submit)
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          TARGET_PROFILE: ${{ inputs.profile }}
+          RAW_PWD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: |
-          PROFILE="${{ github.event.inputs.profile || 'production' }}"
-          RAW_PWD="${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}"
+          PROFILE="${TARGET_PROFILE:-production}"
           if [ -n "$RAW_PWD" ]; then
             CLEAN_PWD=$(echo "$RAW_PWD" | tr '[:upper:]' '[:lower:]' | tr -d ' ')
             export EXPO_APPLE_APP_SPECIFIC_PASSWORD="$CLEAN_PWD"
           fi
-          eas submit \
-            --platform ios \
-            --profile "$PROFILE" \
-            --path build/prod.ipa \
-            --non-interactive
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-
+          for attempt in 1 2 3; do
+            if eas submit \
+              --platform ios \
+              --profile "$PROFILE" \
+              --path build/prod.ipa \
+              --non-interactive; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "eas submit failed (attempt $attempt/3), retrying in ${delay}s..."
+              sleep "$delay"
+            fi
+          done
+          echo "eas submit failed after 3 attempts"
+          exit 1
