@@ -104,7 +104,7 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Cache CocoaPods & Bun
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.bun/install/cache
