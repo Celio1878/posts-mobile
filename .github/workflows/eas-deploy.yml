@@ -150,6 +150,7 @@ jobs:
           mkdir -p build
           eas build --platform ios --profile "$PROFILE" --local --non-interactive --output build/prod.ipa
           if [ -n "$RAW_PWD" ]; then
-            export EXPO_APPLE_APP_SPECIFIC_PASSWORD="$(echo "$RAW_PWD" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
+            CLEAN_PWD="$(echo "$RAW_PWD" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
+            export EXPO_APPLE_APP_SPECIFIC_PASSWORD="$CLEAN_PWD"
           fi
           eas submit --platform ios --profile "$PROFILE" --path build/prod.ipa --non-interactive
