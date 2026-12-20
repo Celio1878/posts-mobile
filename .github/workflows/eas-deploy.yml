@@ -1,6 +1,19 @@
 name: Mobile Release Build & Deploy
 
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'MEMORY.md'
+      - 'AGENTS.md'
+      - 'RULES.md'
+      - 'docs/**'
+      - '*.md'
+      - '.github/**'
+      - '.gitleaks.toml'
+      - '.gitignore'
+      - '.env.example'
   workflow_dispatch:
     inputs:
       runner:
@@ -14,7 +27,7 @@ on:
       platform:
         description: 'Target Platform'
         required: true
-        default: 'ios'
+        default: 'all'
         type: choice
         options:
           - ios
@@ -37,142 +50,106 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Job 1: EAS Cloud Build (Consumes available free quota)
+  ci:
+    name: 5-Pillar CI Gate
+    uses: ./.github/workflows/ci.yml
+
   eas-cloud-build:
-    name: EAS Cloud Build
-    if: ${{ github.event.inputs.runner == 'eas-cloud' }}
+    name: EAS Cloud Build & Auto-Submit ($0 ubuntu-latest)
+    needs: [ci]
+    if: github.event_name == 'push' || github.event.inputs.runner == 'eas-cloud'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      eas_quota_exceeded: ${{ steps.check_quota.outputs.quota_exceeded }}
+    timeout-minutes: 15
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - name: Check EXPO_TOKEN availability
+        id: check_token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::EXPO_TOKEN is not configured for this repository yet. Skipping EAS Cloud publish."
+            echo "### EAS Publish Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "Add \`EXPO_TOKEN\` in GitHub Repository Secrets to enable automatic push-to-\`main\` store publishing." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.check_token.outputs.ready == 'true'
         with:
           persist-credentials: false
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v7
+        if: steps.check_token.outputs.ready == 'true'
         with:
-          bun-version: latest
+          node-version: "24"
 
-      - name: Setup EAS CLI
-        uses: expo/expo-github-action@v9
+      - uses: oven-sh/setup-bun@v2
+        if: steps.check_token.outputs.ready == 'true'
+        with:
+          bun-version: "1.3.14"
+
+      - uses: expo/expo-github-action@v9
+        if: steps.check_token.outputs.ready == 'true'
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
+        if: steps.check_token.outputs.ready == 'true'
         run: bun install --frozen-lockfile
 
-      - name: Run EAS Cloud Build
-        id: eas_build
-        continue-on-error: true
+      - name: Trigger EAS Cloud Build & Auto-Submit (--no-wait)
+        if: steps.check_token.outputs.ready == 'true'
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           TARGET_PLATFORM: ${{ inputs.platform }}
           TARGET_PROFILE: ${{ inputs.profile }}
+          EXPO_PUBLIC_GEMINI_API_KEY: ${{ secrets.EXPO_PUBLIC_GEMINI_API_KEY }}
+          EXPO_PUBLIC_SEARCH_API_KEY: ${{ secrets.EXPO_PUBLIC_SEARCH_API_KEY }}
+          EXPO_PUBLIC_SUPABASE_PUBLIC_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_PUBLIC_KEY }}
         run: |
           PLATFORM="${TARGET_PLATFORM:-all}"
           PROFILE="${TARGET_PROFILE:-production}"
-          echo "Attempting EAS cloud build for platform: $PLATFORM with profile: $PROFILE"
-          eas build --non-interactive --platform "$PLATFORM" --profile "$PROFILE" --auto-submit
+          echo "Triggering async EAS Cloud build: platform=$PLATFORM profile=$PROFILE"
+          eas build --non-interactive --platform "$PLATFORM" --profile "$PROFILE" --auto-submit --no-wait
 
-      - name: Check for Quota Limit or Build Failure
-        id: check_quota
-        if: steps.eas_build.outcome == 'failure'
-        run: |
-          echo "quota_exceeded=true" >> "$GITHUB_OUTPUT"
-          echo "EAS Cloud build failed or quota limit reached. Triggering GitHub Actions macOS fallback."
 
-  # Job 2: Local Build on GitHub Actions macOS (public repo = $0 runners)
-  macos-local-build:
-    name: GitHub Actions macOS Local Build
-    needs: [eas-cloud-build]
-    if: always() && (github.event.inputs.runner == 'macos-local' || needs.eas-cloud-build.outputs.eas_quota_exceeded == 'true')
+  macos-local-dispatch:
+    name: Public macOS Local Build (manual dispatch only)
+    needs: [ci]
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.runner == 'macos-local'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-
-      - name: Setup EAS CLI
-        uses: expo/expo-github-action@v9
+      - uses: expo/expo-github-action@v9
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-
-      - name: Cache CocoaPods & Bun
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.bun/install/cache
-            ~/Library/Caches/CocoaPods
-            ios/Pods
-          key: ${{ runner.os }}-pods-${{ hashFiles('bun.lock', 'package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-pods-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Build Production IPA locally
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          TARGET_PROFILE: ${{ inputs.profile }}
-        run: |
-          PROFILE="${TARGET_PROFILE:-production}"
-          mkdir -p build
-          eas build \
-            --platform ios \
-            --profile "$PROFILE" \
-            --local \
-            --non-interactive \
-            --output build/prod.ipa
-
-      - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: production-ipa
-          path: build/prod.ipa
-          retention-days: 1
-
-      - name: Upload to TestFlight (via EAS Submit)
+      - run: bun install --frozen-lockfile
+      - name: Build & submit iOS locally
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           TARGET_PROFILE: ${{ inputs.profile }}
           RAW_PWD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: |
-          PROFILE="${TARGET_PROFILE:-production}"
-          if [ -n "$RAW_PWD" ]; then
-            CLEAN_PWD=$(echo "$RAW_PWD" | tr '[:upper:]' '[:lower:]' | tr -d ' ')
-            export EXPO_APPLE_APP_SPECIFIC_PASSWORD="$CLEAN_PWD"
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice::EXPO_TOKEN not configured; skipping local build."
+            exit 0
           fi
-          for attempt in 1 2 3; do
-            if eas submit \
-              --platform ios \
-              --profile "$PROFILE" \
-              --path build/prod.ipa \
-              --non-interactive; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              delay=$((attempt * 30))
-              echo "eas submit failed (attempt $attempt/3), retrying in ${delay}s..."
-              sleep "$delay"
-            fi
-          done
-          echo "eas submit failed after 3 attempts"
-          exit 1
+          PROFILE="${TARGET_PROFILE:-production}"
+          mkdir -p build
+          eas build --platform ios --profile "$PROFILE" --local --non-interactive --output build/prod.ipa
+          if [ -n "$RAW_PWD" ]; then
+            export EXPO_APPLE_APP_SPECIFIC_PASSWORD="$(echo "$RAW_PWD" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
+          fi
+          eas submit --platform ios --profile "$PROFILE" --path build/prod.ipa --non-interactive
